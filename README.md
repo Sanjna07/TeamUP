@@ -170,14 +170,6 @@ That's it. All 5 services, the gateway, and the frontend start together.
 | `http://localhost/api/events/upcoming` | Events Service |
 | `ws://localhost/socket.io/` | Real-time WebSocket |
 
-### 4. Health checks
-
-```bash
-curl http://localhost/api/auth/healthz
-curl http://localhost/api/rooms/healthz
-# ... etc (all services expose /healthz)
-```
-
 ---
 
 ## 🔌 API Reference (Quick)
@@ -256,32 +248,4 @@ Connect to `ws://localhost/socket.io/` (via the gateway).
 3. **Vector score** — cosine similarity between Gemini embeddings of user profiles (skills + domains + personality)
 4. **Combined rank** — `(vectorScore × 10) + (mutualFriends × 2) + sharedRooms` → top 20 returned
 5. **Profile hydration** — MongoDB fills in photos, personality, emails
-
-Neo4j query uses `MERGE` for upserts. The vector index (`user_embedding`) is created on first boot by `auth-service`.
-
----
-
-## 🌍 Environment Variables
-
-| Variable | Used By | Description |
-|---|---|---|
-| `MONGO_URI` | All services | MongoDB Atlas connection string |
-| `JWT_SECRET` | Auth, Matchmaking, Room | JWT signing secret |
-| `GEMINI_API_KEY` | Auth, Events | Google Gemini API key |
-| `NEO4J_URI` | Auth, Room, Matchmaking | Neo4j AuraDB bolt URI |
-| `NEO4J_USER` | Auth, Room, Matchmaking | Neo4j username |
-| `NEO4J_PASSWORD` | Auth, Room, Matchmaking | Neo4j password |
-| `SERPER_API_KEY` | Events | Serper.dev API key for Google Search |
-
-> All variables are defined once in the **root `.env`** and injected into every container by `docker-compose.yml`.
-
----
-
-## 🚀 Deployment Notes
-
-- **Stateless services** — no in-memory sessions, JWT only → scale horizontally
-- **WebSockets** — use least-connections load balancing if running multiple chat-service pods
-- **Neo4j AuraDB** — free tier pauses after inactivity; resume at [console.neo4j.io](https://console.neo4j.io)
-- **Events cron** — runs hourly inside `events-service`, also fetches on boot
-- **Frontend** — `VITE_API_URL` env var controls the API base URL for the built React app (defaults to same-origin via gateway)
 
