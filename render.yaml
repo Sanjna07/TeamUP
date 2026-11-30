@@ -1,0 +1,104 @@
+services:
+  - type: web
+    name: teamup-gateway
+    runtime: docker
+    dockerfilePath: ./gateway/render-gateway/Dockerfile
+    dockerContext: ./gateway/render-gateway
+    plan: free
+    healthCheckPath: /healthz
+    envVars:
+      - key: AUTH_SERVICE_URL
+        sync: false
+      - key: ROOM_SERVICE_URL
+        sync: false
+      - key: CHAT_SERVICE_URL
+        sync: false
+      - key: MATCHMAKING_SERVICE_URL
+        sync: false
+      - key: EVENTS_SERVICE_URL
+        sync: false
+
+  - type: web
+    name: teamup-auth
+    runtime: docker
+    dockerfilePath: ./services/auth-service/Dockerfile
+    dockerContext: ./services/auth-service
+    plan: free
+    healthCheckPath: /healthz
+    envVars:
+      - key: MONGO_URI
+        sync: false
+      - key: JWT_SECRET
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: NEO4J_URI
+        sync: false
+      - key: NEO4J_USER
+        sync: false
+      - key: NEO4J_PASSWORD
+        sync: false
+
+  - type: web
+    name: teamup-rooms
+    runtime: docker
+    dockerfilePath: ./services/room-service/Dockerfile
+    dockerContext: ./services/room-service
+    plan: free
+    healthCheckPath: /healthz
+    envVars:
+      - key: MONGO_URI
+        sync: false
+      - key: JWT_SECRET
+        sync: false
+      - key: NEO4J_URI
+        sync: false
+      - key: NEO4J_USER
+        sync: false
+      - key: NEO4J_PASSWORD
+        sync: false
+
+  - type: web
+    name: teamup-chat
+    runtime: docker
+    dockerfilePath: ./services/chat-service/Dockerfile
+    dockerContext: ./services/chat-service
+    plan: free
+    healthCheckPath: /healthz
+    envVars:
+      - key: MONGO_URI
+        sync: false
+
+  - type: web
+    name: teamup-matchmaking
+    runtime: docker
+    dockerfilePath: ./services/matchmaking-service/Dockerfile
+    dockerContext: ./services/matchmaking-service
+    plan: free
+    healthCheckPath: /healthz
+    envVars:
+      - key: MONGO_URI
+        sync: false
+      - key: JWT_SECRET
+        sync: false
+      - key: NEO4J_URI
+        sync: false
+      - key: NEO4J_USER
+        sync: false
+      - key: NEO4J_PASSWORD
+        sync: false
+
+  - type: web
+    name: teamup-events
+    runtime: docker
+    dockerfilePath: ./services/events-service/Dockerfile
+    dockerContext: ./services/events-service
+    plan: free
+    healthCheckPath: /healthz
+    envVars:
+      - key: MONGO_URI
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: SERPER_API_KEY
+        sync: false

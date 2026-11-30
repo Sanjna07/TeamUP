@@ -6,7 +6,7 @@ let model;
 
 if (process.env.GEMINI_API_KEY) {
   genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
-  model = genAI.getGenerativeModel({ model: "text-embedding-004" });
+  model = genAI.getGenerativeModel({ model: "gemini-embedding-001" });
 }
 
 const formatUserProfileForEmbedding = (user) => {
@@ -28,7 +28,10 @@ const generateUserEmbedding = async (user) => {
 
   try {
     const textToEmbed = formatUserProfileForEmbedding(user);
-    const result = await model.embedContent(textToEmbed);
+    const result = await model.embedContent({
+      content: { parts: [{ text: textToEmbed }] },
+      outputDimensionality: 768
+    });
     return result.embedding.values;
   } catch (error) {
     console.error("[Auth] Error generating embeddings:", error.message);

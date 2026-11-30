@@ -1,0 +1,14 @@
+{
+  "name": "teamup-render-gateway",
+  "version": "1.0.0",
+  "description": "API Gateway for TeamUp microservices on Render",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "cors": "^2.8.6",
+    "express": "^4.21.2",
+    "http-proxy-middleware": "^3.0.3"
+  }
+}

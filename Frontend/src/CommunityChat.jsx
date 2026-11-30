@@ -20,10 +20,16 @@ import {
 } from 'lucide-react';
 import { io } from "socket.io-client";
 
-const API_URL = import.meta.env.VITE_API_URL || `${API_URL}`;
-const SOCKET_URL = import.meta.env.VITE_SOCKET_URL || `${API_URL}`;
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost';
+const SOCKET_URL = import.meta.env.VITE_SOCKET_URL || 'http://localhost';
 
-const socket = io(SOCKET_URL);
+// Create socket lazily so Vite env vars are loaded first
+const socket = io(SOCKET_URL, {
+  autoConnect: true,
+  reconnection: true,
+  reconnectionAttempts: 5,
+  transports: ['websocket', 'polling']
+});
 
 export default function CommunityChat({ roomId }) {
   const [activeChannel, setActiveChannel] = useState({ 
@@ -70,7 +76,7 @@ export default function CommunityChat({ roomId }) {
     profileImage: null 
   });
 
-  const isMember = roomId === 'general' || roomMembers.some(m => (m._id || m.id) === userData._id);
+  const isMember = !roomId || roomId === 'general' || roomMembers.some(m => (m._id || m.id) === userData._id);
 
   useEffect(() => {
     localStorage.setItem('notifications', JSON.stringify(notifications));
@@ -152,6 +158,7 @@ export default function CommunityChat({ roomId }) {
         });
 
         socket.emit("join_room", userId);
+        socket.emit("join_room", "general"); // Always join general on connect
         fetchRooms(); // Join other rooms for notifications
       } catch (e) {
         console.error('Error parsing user data:', e);
@@ -268,15 +275,24 @@ export default function CommunityChat({ roomId }) {
   const fetchCommunityHistory = async (roomId) => {
     try {
       const response = await fetch(`${API_URL}/api/messages/community/${roomId}`);
+      if (!response.ok) {
+        console.error("History fetch failed:", response.status, await response.text());
+        return;
+      }
       const data = await response.json();
       if (Array.isArray(data)) {
         const formattedMsgs = data.map(msg => ({
           ...msg,
-          user: msg.sender?.name,
-          initial: msg.sender?.name?.charAt(0).toUpperCase(),
+          user: msg.sender?.name || 'Unknown',
+          initial: (msg.sender?.name || 'U').charAt(0).toUpperCase(),
           time: new Date(msg.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
         }));
-        setMessages(formattedMsgs);
+        // Merge: keep any optimistic (no _id) messages that aren't in DB yet
+        setMessages(prev => {
+          const dbIds = new Set(formattedMsgs.map(m => m._id?.toString()));
+          const pendingOptimistic = prev.filter(m => !m._id && !dbIds.has(m._id?.toString()));
+          return [...formattedMsgs, ...pendingOptimistic];
+        });
       }
     } catch (err) {
       console.error("Error fetching community history:", err);
@@ -313,8 +329,26 @@ export default function CommunityChat({ roomId }) {
       };
 
       if (data.type === "community") {
-        if (data.room === activeChannel.id) {
-          setMessages(prev => [...prev, formattedMsg]);
+        if (data.room === activeChannel.id || (!data.room && activeChannel.id === 'general')) {
+          setMessages(prev => {
+            // Avoid duplicate if sender already added optimistically (match by content + sender)
+            const isDupe = prev.some(m =>
+              m.content === data.content &&
+              (m.sender?._id || m.sender) === (data.sender?._id || data.sender) &&
+              !m._id // optimistic messages have no _id yet
+            );
+            if (isDupe) {
+              // Replace the optimistic entry with the server-confirmed one (has _id)
+              return prev.map(m =>
+                (m.content === data.content &&
+                 (m.sender?._id || m.sender) === (data.sender?._id || data.sender) &&
+                 !m._id)
+                  ? formattedMsg
+                  : m
+              );
+            }
+            return [...prev, formattedMsg];
+          });
         } else {
           const roomId = data.room || 'general';
           setUnreadCounts(prev => ({
@@ -324,21 +358,47 @@ export default function CommunityChat({ roomId }) {
         }
       } else if (data.type === "personal") {
         const senderId = data.sender?._id || data.sender;
-        const otherId = senderId === userData._id ? data.receiver : senderId;
-        
-        const isCurrentPrivateChat = privateChatUser && (privateChatUser.id === otherId || privateChatUser._id === otherId);
+        const isSelf = senderId === userData._id;
+        // Key = the OTHER person's id (consistent for both sender and receiver)
+        const chatKey = isSelf ? data.receiver : senderId;
+
+        const isCurrentPrivateChat = privateChatUser &&
+          (privateChatUser.id === chatKey || privateChatUser._id === chatKey);
 
         if (isCurrentPrivateChat) {
-          setPrivateMessages(prev => ({
-            ...prev,
-            [otherId]: [...(prev[otherId] || []), formattedMsg]
-          }));
-        } else if (senderId !== userData._id) {
+          setPrivateMessages(prev => {
+            const existing = prev[chatKey] || [];
+            // Dedup: if sender already added optimistically, replace with server-confirmed msg
+            const isDupe = isSelf && existing.some(m =>
+              m.content === data.content &&
+              (m.sender?._id || m.sender) === senderId &&
+              !m._id
+            );
+            if (isDupe) {
+              return {
+                ...prev,
+                [chatKey]: existing.map(m =>
+                  (m.content === data.content &&
+                   (m.sender?._id || m.sender) === senderId &&
+                   !m._id)
+                    ? formattedMsg
+                    : m
+                )
+              };
+            }
+            return {
+              ...prev,
+              [chatKey]: [...existing, formattedMsg]
+            };
+          });
+        } else if (!isSelf) {
+          // Unread badge for messages from others when not in that chat
           setUnreadCounts(prev => ({
             ...prev,
-            [otherId]: (prev[otherId] || 0) + 1
+            [chatKey]: (prev[chatKey] || 0) + 1
           }));
         }
+        // If isSelf + not current chat → sender's echo for a different chat window, ignore
       }
     });
 
@@ -378,6 +438,8 @@ export default function CommunityChat({ roomId }) {
     };
 
     socket.emit("send_message", msg);
+    // Optimistically add to sender's own view immediately
+    setMessages(prev => [...prev, msg]);
     setNewMessage('');
   };
 
@@ -401,6 +463,12 @@ export default function CommunityChat({ roomId }) {
     };
 
     socket.emit("send_message", msg);
+    // Optimistically show sender's own message immediately (don't wait for socket echo)
+    const receiverKey = receiverId;
+    setPrivateMessages(prev => ({
+      ...prev,
+      [receiverKey]: [...(prev[receiverKey] || []), msg]
+    }));
     setNewPrivateMessage('');
   };
 

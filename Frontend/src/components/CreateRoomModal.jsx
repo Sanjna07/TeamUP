@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { X, Link, Search, UserPlus, Check } from 'lucide-react';
 
 
-const API_URL = import.meta.env.VITE_API_URL || `${API_URL}`;
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost';
 export default function CreateRoomModal({ isOpen, onClose }) {
   const [roomData, setRoomData] = useState({
     name: '',

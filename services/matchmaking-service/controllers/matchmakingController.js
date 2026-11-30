@@ -33,9 +33,16 @@ exports.getRecommendations = async (req, res) => {
       OPTIONAL MATCH (current)-[:JOINED_ROOM]->(r:Room)<-[:JOINED_ROOM]-(candidate)
       WITH current, candidate, mutualFriendsCount, count(r) AS sharedRoomsCount
 
-      // 3. Vector Similarity
+      // 3. Vector Similarity (safe fallback to 0 if embedding missing/mismatched)
       WITH current, candidate, mutualFriendsCount, sharedRoomsCount,
-           vector.similarity.cosine(current.embedding, candidate.embedding) AS vectorScore
+           CASE
+             WHEN current.embedding IS NOT NULL
+              AND candidate.embedding IS NOT NULL
+              AND size(current.embedding) > 0
+              AND size(current.embedding) = size(candidate.embedding)
+             THEN vector.similarity.cosine(current.embedding, candidate.embedding)
+             ELSE 0
+           END AS vectorScore
 
       // 4. Combined Score & Ranking
       WITH candidate, vectorScore, mutualFriendsCount, sharedRoomsCount,

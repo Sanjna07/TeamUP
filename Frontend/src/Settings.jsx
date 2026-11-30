@@ -4,7 +4,7 @@ import {
   Trash2, User, Palette, Info, HelpCircle, ChevronRight
 } from 'lucide-react';
 
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost';
 
 export default function Settings() {
   const [activeTab, setActiveTab] = useState('notifications');

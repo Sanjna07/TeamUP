@@ -79,7 +79,7 @@ const extractEventDetailsBatch = async (eventsSubset) => {
 
   try {
     const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
-    const model = genAI.getGenerativeModel({ model: "gemini-1.5-flash" });
+    const model = genAI.getGenerativeModel({ model: "gemini-3.8-flash" });
 
     const prompt = `Analyze the following list of events. For each event, extract the LAST date of registration (or event date if registration is unavailable) and the location (e.g., "Virtual", "New York, NY", or "Unknown").
 Return ONLY a valid JSON array of objects in the exact same order as the input. Do not include markdown formatting like \`\`\`json.

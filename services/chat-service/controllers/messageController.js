@@ -1,4 +1,5 @@
 const Message = require("../models/Message");
+require("../models/User"); // Register User model so populate("sender") works
 
 exports.saveMessage = async (data) => {
   try {
